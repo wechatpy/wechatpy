@@ -839,6 +839,24 @@ class WeChatClientTestCase(unittest.TestCase):
         self.assertEqual("o16wA0b4AZKzgVJR3MBwoUdTfU_E", res["openid"])
         self.assertEqual("or4zX05h_Ykt4ju0TUfx3CQsvfTo", res["unionid"])
 
+    def test_send_subscribe_message(self):
+        messages = []
+
+        @urlmatch(path="/cgi-bin/message/subscribe/send")
+        def subscribe_mock(url, request):
+            messages.append(json.loads(request.body))
+            return response(200, {"errcode": 0, "errmsg": "ok"}, request=request)
+
+        data = {"thing1": {"value": "hello"}}
+        with HTTMock(subscribe_mock, wechat_api_mock):
+            self.client.wxa.send_subscribe_message("openid", "template", data, "pages/index")
+            self.client.wxa.send_subscribe_message("openid", "template", data, miniprogram_state="trial")
+
+        self.assertNotIn("miniprogram_state", messages[0])
+        self.assertEqual("pages/index", messages[0]["page"])
+        self.assertEqual("trial", messages[1]["miniprogram_state"])
+        self.assertEqual(data, messages[1]["data"])
+
     def test_get_phone_number(self):
         with HTTMock(wechat_api_mock):
             res = self.client.wxa.get_phone_number("code")
